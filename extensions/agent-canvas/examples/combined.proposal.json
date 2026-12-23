@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 2,
+  "title": "Overdue loan reminders",
+  "summary": "Record reminders sent for overdue loans and add a scheduled reminder flow that uses the existing mail service.",
+  "revision": { "number": 1, "changes": [] },
+  "scopes": ["model", "design"],
+  "model": {
+    "models": [
+      {
+        "name": "Loan", "description": "Existing borrowing event; unchanged except for reminder links.",
+        "fields": [
+          { "name": "id", "type": "Identifier", "required": true, "description": "Existing loan identity.", "storage": "stored", "mutability": "Immutable", "constraints": ["Unique"] },
+          { "name": "dueAt", "type": "Timestamp", "required": true, "description": "Existing due date.", "storage": "stored", "mutability": "Editable on renewal", "constraints": [] }
+        ]
+      },
+      {
+        "name": "Reminder", "description": "One reminder attempt for one overdue loan.",
+        "fields": [
+          { "name": "id", "type": "Identifier", "required": true, "description": "Reminder identity.", "storage": "stored", "mutability": "Immutable", "constraints": ["Unique"] },
+          { "name": "loanId", "type": "Loan reference", "required": true, "description": "The overdue loan.", "storage": "stored", "mutability": "Immutable", "constraints": ["References an existing Loan"] },
+          { "name": "sentAt", "type": "Timestamp", "required": false, "description": "Absent until the mail service accepts the message.", "storage": "stored", "mutability": "Set once", "constraints": [] },
+          { "name": "outcome", "type": "Pending | Sent | Failed", "required": true, "description": "Delivery outcome reported by the mail service.", "storage": "stored", "mutability": "Pending to Sent or Failed only", "constraints": [] }
+        ]
+      }
+    ],
+    "relationships": [
+      { "from": "Loan", "to": "Reminder", "cardinality": "one-to-zero-or-many", "description": "A loan may receive several reminders over time." }
+    ],
+    "lifecycle": ["A Reminder is created Pending, then becomes Sent or Failed."],
+    "invariants": ["At most one Pending reminder per loan."],
+    "migration": ["Additive Reminder table; existing loans have no reminders. No backfill and no deletion."]
+  },
+  "design": {
+    "problem": "Overdue loans are only noticed when staff look; borrowers are never reminded.",
+    "currentBehavior": ["No reminders are sent.", "The mail service is used only for account emails."],
+    "scope": { "included": ["Daily overdue scan", "Reminder records", "Sending through the existing mail service"], "excluded": ["SMS", "Fines"] },
+    "constraints": ["Never send more than one reminder per loan per day."],
+    "components": [
+      { "id": "scheduler", "name": "Reminder scheduler", "status": "proposed", "responsibility": "Finds overdue loans daily and creates Pending reminders.", "interfaces": ["Daily timer"] },
+      { "id": "loans", "name": "Loan store", "status": "changed", "responsibility": "Holds loans and (new) reminders.", "interfaces": ["Loans", "Reminders (new)"] },
+      { "id": "mail", "name": "Mail service", "status": "existing", "responsibility": "Sends email and reports delivery.", "interfaces": ["send(message)"] }
+    ],
+    "interactions": [
+      { "from": "scheduler", "to": "loans", "status": "proposed", "description": "Query overdue loans, create reminders" },
+      { "from": "scheduler", "to": "mail", "status": "proposed", "description": "Send reminder email" }
+    ],
+    "flows": [
+      {
+        "id": "daily", "title": "Daily reminder run", "status": "proposed",
+        "steps": [
+          { "from": "scheduler", "to": "loans", "action": "Find overdue loans without a reminder today", "status": "proposed" },
+          { "from": "scheduler", "to": "loans", "action": "Create Pending reminder", "status": "proposed" },
+          { "from": "scheduler", "to": "mail", "action": "send(reminder)", "status": "proposed" },
+          { "from": "scheduler", "to": "loans", "action": "Mark Sent or Failed", "status": "proposed" }
+        ],
+        "failureHandling": ["Mail failure marks the reminder Failed; the next daily run may create a new one.", "A crashed run leaves Pending reminders that the next run completes before creating new ones."]
+      }
+    ],
+    "alternatives": [
+      { "id": "scheduled", "title": "Daily scheduled scan", "summary": "One timer-driven job.", "pros": ["Simple to operate", "Natural daily limit"], "cons": ["Up to one day of delay"] },
+      { "id": "onDue", "title": "Per-loan timers at due time", "summary": "Schedule a reminder when each loan is created.", "pros": ["Timely"], "cons": ["Timers must be rescheduled on renewal", "Harder to recover after outages"] }
+    ],
+    "recommendation": { "alternative": "scheduled", "rationale": "Daily granularity is sufficient and recovery is a rerun." },
+    "consequences": ["Reminder history becomes part of loan evidence."],
+    "behaviorChanges": ["Borrowers with overdue loans receive at most one reminder per day."],
+    "behaviorPreserved": ["Loan checkout and return behavior.", "Account email sending."],
+    "impacts": {
+      "data": ["Reminder records hold delivery outcome from the mail service."],
+      "compatibility": [],
+      "migration": ["Additive Reminder table only."],
+      "rollout": ["Enable the scheduler after the migration is deployed."],
+      "validation": ["Scheduler tests for once-per-day and Pending recovery."]
+    },
+    "risks": ["Incorrect due dates would send wrong reminders."],
+    "diagrams": []
+  },
+  "assumptions": ["Borrowers have email addresses on file."],
+  "questions": []
+}

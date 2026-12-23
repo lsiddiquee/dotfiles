@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 2,
+  "title": "Document classifier as an experimental side path",
+  "summary": "Add a document classifier that observes the existing ingestion pipeline without changing which documents are published.",
+  "revision": { "number": 1, "changes": [] },
+  "scopes": ["design"],
+  "design": {
+    "problem": "Routing rules misfile some uploaded documents. A trained classifier may route better, but its accuracy on production traffic is unknown.",
+    "currentBehavior": [
+      "Uploads pass through Validate, Extract and Route stages in order; Route uses filename and keyword rules.",
+      "A stage failure retries the whole job up to three times, then moves it to the dead-letter queue."
+    ],
+    "scope": {
+      "included": ["Run the classifier on every extracted document and store its suggestion beside the rule-based route.", "Report agreement between classifier and rules."],
+      "excluded": ["Changing the published route.", "Retraining the classifier."]
+    },
+    "constraints": ["Pipeline latency must not increase for published documents.", "Classifier failures must never fail or retry an ingestion job."],
+    "components": [
+      { "id": "uploader", "name": "Upload API", "status": "existing", "responsibility": "Accepts uploads and enqueues ingestion jobs.", "interfaces": ["POST /documents"] },
+      { "id": "pipeline", "name": "Ingestion pipeline", "status": "changed", "responsibility": "Validates, extracts and routes documents; now also emits an extracted-document event.", "owner": "Ingestion team", "interfaces": ["Job queue", "ExtractedDocument event (new)"] },
+      { "id": "classifier", "name": "Classifier worker", "status": "proposed", "responsibility": "Consumes extracted-document events and records a suggested route.", "owner": "Ingestion team", "interfaces": ["ExtractedDocument event", "Model endpoint"] },
+      { "id": "model", "name": "Hosted classification model", "status": "proposed", "responsibility": "Returns a route label and confidence for document text.", "interfaces": ["HTTPS inference API"] },
+      { "id": "store", "name": "Document store", "status": "existing", "responsibility": "Holds documents, the published route and (new) the suggested route.", "interfaces": ["Documents table"] }
+    ],
+    "interactions": [
+      { "from": "uploader", "to": "pipeline", "status": "existing", "description": "Enqueue ingestion job" },
+      { "from": "pipeline", "to": "store", "status": "existing", "description": "Publish document and rule-based route" },
+      { "from": "pipeline", "to": "classifier", "status": "proposed", "description": "Emit ExtractedDocument event after Extract" },
+      { "from": "classifier", "to": "model", "status": "proposed", "description": "Request classification" },
+      { "from": "classifier", "to": "store", "status": "proposed", "description": "Record suggested route" }
+    ],
+    "flows": [
+      {
+        "id": "ingest", "title": "Ingest with side-path classification", "status": "changed",
+        "steps": [
+          { "from": "uploader", "to": "pipeline", "action": "Enqueue job", "status": "existing" },
+          { "from": "pipeline", "to": "pipeline", "action": "Validate and extract text", "status": "existing" },
+          { "from": "pipeline", "to": "classifier", "action": "Emit ExtractedDocument (fire and forget)", "status": "proposed" },
+          { "from": "pipeline", "to": "store", "action": "Publish with rule-based route", "status": "existing" },
+          { "from": "classifier", "to": "model", "action": "Classify text (5 s timeout)", "status": "proposed" },
+          { "from": "classifier", "to": "store", "action": "Record suggested route and confidence", "status": "proposed" }
+        ],
+        "failureHandling": [
+          "Existing: pipeline stage failures retry the job three times, then dead-letter it.",
+          "Proposed: classifier timeouts or errors are logged and retried once by the worker; the ingestion job is never retried or failed because of them.",
+          "Proposed: if the event cannot be emitted, the pipeline logs it and continues."
+        ]
+      }
+    ],
+    "alternatives": [
+      { "id": "sidePath", "title": "Experimental side path", "summary": "Classifier runs asynchronously from an event and only records a suggestion.", "pros": ["No change to published routes or pipeline latency.", "Accuracy can be measured on real traffic before any switch."], "cons": ["Adds an event and a worker to operate.", "Suggestions arrive after publication."] },
+      { "id": "inline", "title": "New Route stage in the normal pipeline", "summary": "Replace rule-based routing with the classifier inside the pipeline.", "pros": ["Single path; no duplicate routing logic."], "cons": ["Unmeasured accuracy changes published routes immediately.", "Model latency and outages become pipeline failures and retries."] },
+      { "id": "offline", "title": "Offline batch evaluation", "summary": "Classify an exported sample periodically.", "pros": ["No production components."], "cons": ["Sample may not reflect current traffic.", "No path to production use."] }
+    ],
+    "recommendation": { "alternative": "sidePath", "rationale": "It measures real accuracy without letting an unproven model or its outages change what is published." },
+    "consequences": ["Switching routing to the classifier later requires a separate design review.", "The suggested-route column must be removed or adopted when the experiment ends."],
+    "behaviorChanges": ["Each document gains a suggested route and confidence after publication."],
+    "behaviorPreserved": ["Published route remains rule-based.", "Pipeline retry count and dead-letter behavior are unchanged.", "Pipeline latency for publication is unchanged."],
+    "impacts": {
+      "data": ["Suggested route is stored with model version and timestamp for provenance; it is not authoritative."],
+      "compatibility": ["Readers of the documents table ignore the new nullable columns."],
+      "migration": ["Additive nullable columns; no backfill of historical documents."],
+      "rollout": ["Enable event emission behind a flag; start with 10% of jobs."],
+      "validation": ["Pipeline tests prove publication is unchanged when the classifier is down.", "Agreement report compares suggested and published routes for one week."]
+    },
+    "risks": ["Document text is sent to the hosted model; confirm data-handling approval."],
+    "diagrams": [
+      {
+        "id": "dataflow", "title": "Document text data flow", "kind": "data-flow", "view": "comparison",
+        "source": "flowchart LR\n  upload[Upload] --> extract[Extract text]\n  extract --> route[Rule-based route]\n  route --> publish[(Published document)]\n  extract -. proposed event .-> worker[Classifier worker]\n  worker -. proposed: text .-> model[Hosted model]\n  worker -. proposed .-> suggestion[(Suggested route)]",
+        "description": "Existing: upload, extract text, rule-based route, published document. Proposed side path: extracted text goes by event to the classifier worker, which sends text to the hosted model and stores a suggested route separately from the published document."
+      }
+    ]
+  },
+  "assumptions": ["The hosted model is already approved for internal document text."],
+  "questions": [
+    { "id": "sampleRate", "prompt": "What share of jobs should the side path classify initially?", "options": ["10%", "100%"], "recommended": "10%" }
+  ]
+}

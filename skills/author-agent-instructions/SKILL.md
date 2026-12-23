@@ -8,7 +8,7 @@ description: "Use when creating, reviewing, trimming or arguing about a reposito
 This skill has two jobs:
 
 1. **Author** an always-on repository instruction file for coding agents (GitHub Copilot, Claude Code, Cursor,
-   Codex-style agents, and similar). The *path* varies by tool; the *job* does not.
+   Codex-style agents, and similar). The *path* varies by tool.
 2. **Apply a default engineering baseline** that is language- and domain-neutral: how work is done, not which stack
   is used. It is applied in full unless the user overrides a named part, except configurable approval gates:
   resolve those explicitly before emitting their rules.
@@ -82,7 +82,7 @@ trimming or implementation of findings. A review does not authorize applying its
 
 ### 1. Inventory before writing
 
-Read; do not recall. Open what exists:
+Open what exists:
 
 - Task runner, package manifests, and the command that lists available tasks/scripts
 - **Language and toolchain:** manifests, lockfiles, SDK/tool pins, solution/project files
@@ -119,8 +119,9 @@ trees or every task merely because they exist.
 
 In write mode, before drafting affected rules, follow the gate-selection contract in the
 [authoring guide](./references/authoring-guide.md). The engineering baseline's named configurable gates are the
-available choices; currently this includes **Domain and persistence model approval**. This selection configures
-future repository instructions; it is not approval of any particular model or operation.
+available choices; currently **Domain and persistence model approval** and **Significant design approval**,
+selected independently. This selection configures future repository instructions; it is not approval of any
+particular model, design or operation.
 
 Preserve an existing explicitly confirmed policy, including a disabled or customized choice, unless the user asks
 to change it. Also preserve a binding policy verified in an authoritative repository instruction, adopted design
@@ -140,54 +141,38 @@ incomplete for that policy. Record each newly selected policy as a `(confirmed)`
 including its name, enabled/customized/disabled state and the effective terms or a pointer to their owning design
 document. Do not invent a documentation path; use the existing owner or deliberately create and name one.
 
-### 1b. Carry model-review presentation into enabled policies
+### 1b. Carry review presentation into enabled policies
 
-For enabled model gates, emit the engineering baseline's structured review format and decision scope. Do not
-replace it with a dense summary paragraph. Customized terms remain authoritative; a disabled or pending gate gains no review obligation.
-Choosing a gate policy does not itself require opening a feature-model review.
+For each enabled review gate, emit its baseline policy and, once, the engineering baseline's **shared review
+protocol** adapted to the enabled scopes. Do not replace them with a dense summary paragraph; generated
+instructions must work without this skill or extension. Customized terms remain authoritative; a disabled or
+pending gate gains no review obligation. Choosing a gate policy does not itself require opening a review.
 
-During initial instruction creation for an enabled gate (or customized terms that retain review records), batch a
-storage question with the initial choices: **Repo-local, ignored records** (`.local/model-reviews/`) or
-**Committed records** (a named directory such as `docs/model-reviews/`). Explain that ignored records stay on this
-checkout; committed records are shared and must not contain secrets. Resolve the exact workspace-relative path,
-reuse an established authoritative choice, and record a new choice with its ignored/committed policy as
-`(confirmed)`. For ignored storage, ensure the chosen directory is git-ignored; for committed storage, verify it
-is not ignored, but do not stage or commit files without authorization. No answer leaves storage pending; do not
-assume a default. Do not silently use VS Code storage or another location outside the repo. Review mode reports a
-missing storage policy without requiring a selection. Emit the resolved path and policy into the generated
-instructions; for the chat fallback, save review records in the same location. Keep approved scope in its owning
-design documentation independently of receipt storage.
+During initial instruction creation for an enabled gate (or customized terms that retain review records), batch
+these with the initial choices:
 
-The optional **Review Model Proposal** editor tool (`review_model_proposal`, registered as
-`modelReview_reviewModelProposal`) can present fields, relationships, rules, migration and questions. For Copilot
-targets, name it as the preferred presentation when available, never as a prerequisite. Other tools use an
-equivalent review surface or the chat fallback below. Check the active tool list, not whether extension files
-happen to exist on disk. If the editor tool is not active and discovery is available, make one discovery attempt
-for `modelReview_reviewModelProposal` before choosing fallback. Use it if discovered; otherwise use fallback.
-Do not loop on discovery, require installation or open a review merely to probe availability. Generated
-instructions must retain this bounded discovery rule and enough format and approval detail to work without
-this skill or extension.
+1. **Record storage:** **Repo-local, ignored records** (`.local/reviews/`) or **Committed records** (a named
+   directory such as `docs/reviews/`). Explain that ignored records stay on this checkout; committed records are
+   shared and must not contain secrets. Reuse an established authoritative choice, including an existing
+   `.local/model-reviews/`, rather than moving it.
+2. **Decision-record location** (design gate, or model gate without an owning design document): reuse an
+   attested ADR directory or design document found in inventory as a verified fact. Ask only when none exists,
+   offering to create a named directory such as `docs/decisions/`.
 
-When using the editor tool for an applicable model change, call it with `{}` to obtain its schema/example, write
-the proposal JSON inside the workspace, then call with
-`{"proposalPath":"<workspace-relative-path>.json","decisionDirectory":"<confirmed-workspace-relative-directory>"}`.
-If the storage policy is unresolved, ask before starting the review rather than inventing a directory. Revise the
-same proposal file for the next cycle so the editor can reuse its review tab; a separate proposal file is a
-separate review.
-Keep questions and feedback in that editor review; do not also ask them through the built-in question tool or
-chat while it is active. Wait for its result. Incorporate returned feedback/answers into a revised proposal and
-review again. Only an
-explicit `approved` result for the current content approves that scope; `changes_requested`, `deferred`, closing,
-cancellation, errors and tool-execution permission do not. Example decisions never approve real changes. Record
-the approved scope in the owning design documentation; the tool's local receipt is not a substitute. If the tool
-is unavailable or cannot represent the confirmed custom terms, present the same detailed proposal in chat using
-Markdown field tables, relationship/cardinality descriptions, rules and migration impact. Use the built-in
-ask-question tool only on this fallback route for unresolved decisions when available; otherwise ask explicit
-chat questions. Choose one question route for the review, not both editor and chat. Incorporate
-the answers, present the revised scope, then ask separately for explicit approval; do not preselect approval or
-treat question answers as consent. Keep unresolved or skipped answers pending. A deferred, closed or cancelled
-editor review stays pending; do not seek approval again through fallback. Do not interpret fallback
-as a waiver or alter the selected gate policy.
+Record new choices as `(confirmed)` with the exact workspace-relative path and ignored/committed policy. For
+ignored storage, ensure the directory is git-ignored; for committed storage, verify it is not ignored, but do not
+stage or commit files without authorization. No answer leaves the location pending; do not assume a default or
+use VS Code storage or another location outside the repo. Review mode reports missing locations without
+requiring a selection.
+
+The optional **Review Proposal** editor tool (`review_proposal`, registered as `agentCanvas_reviewProposal`) can
+present design narrative, alternatives, flows, diagrams and model details. The legacy `modelReview_reviewModelProposal`
+remains for schemaVersion 1 model proposals; preserve it in existing instructions unless rewriting that section.
+For Copilot targets, name the tool as the preferred presentation when available, never as a prerequisite. Other
+tools use an equivalent surface or the Markdown fallback. Check the active tool list, not extension files on
+disk, and keep the bounded discovery rule from the shared protocol. Do not open a review merely to probe
+availability. Example decisions never approve real changes. If the tool cannot represent confirmed custom terms,
+use the fallback for that review; fallback is never a waiver and does not alter the selected policy.
 
 ### 2. Draft against the skeleton
 
@@ -262,8 +247,8 @@ evidence/confirmation or remove the rule.
 - Every configurable gate has a verified binding or confirmed policy, or is reported pending; no recommendation was mistaken for
   consent. Enabled/customized gate rules and Definition of Done agree; disabled gates leave no indirect approval
   requirement. Preserve unchanged confirmed choices, including custom terms, across later runs and trimming.
-- Gate-policy selection, approval of a particular change, and a one-off waiver are distinct records. Model-gate
-  selection or waiver never authorizes destructive data operations.
+- Gate-policy selection, approval of a particular change, and a one-off waiver are distinct records. Model and
+  design approvals stay distinguishable. No gate selection, approval or waiver authorizes destructive data operations.
 - When changing this skill or its references, every new configurable approval gate follows the authoring guide's
   gate-selection contract and behavioral trials. Reject additions that silently impose a gate through payload,
   review guidance or a checklist; do not reclassify existing safety requirements as optional.

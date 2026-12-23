@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 2,
+  "title": "Provider adapter recovery responsibilities",
+  "summary": "Refactor the two completion-provider adapters so shared retry policy lives in one place while provider-specific error mapping and evidence stay in each adapter.",
+  "revision": {
+    "number": 2,
+    "supersedes": "3f1c9a3e7b2d4c5f8a9e0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e",
+    "changes": [
+      "Kept the existing retry limits per provider instead of a single shared limit, as requested.",
+      "Added the provider request identifier to recorded evidence for both providers."
+    ]
+  },
+  "scopes": ["design"],
+  "design": {
+    "problem": "Each provider adapter reimplements retries, so backoff, limits and logged evidence differ in undocumented ways and fixes land in one adapter only.",
+    "currentBehavior": [
+      "Provider A adapter retries HTTP 429 and 5xx up to 4 times with exponential backoff and honors Retry-After.",
+      "Provider B adapter retries timeouts and 503 up to 2 times with a fixed 1 s delay; it ignores Retry-After.",
+      "Provider A logs request id and status; Provider B logs only the status."
+    ],
+    "scope": {
+      "included": ["Extract a shared retry executor.", "Keep error classification and evidence capture provider-specific."],
+      "excluded": ["Adding a third provider.", "Changing which errors are retryable."]
+    },
+    "constraints": ["Existing retry counts and retryable error sets must not change.", "No new dependencies."],
+    "components": [
+      { "id": "caller", "name": "Completion service", "status": "existing", "responsibility": "Calls the provider port and handles final failures.", "interfaces": ["ProviderPort.complete"] },
+      { "id": "retry", "name": "Shared retry executor", "status": "proposed", "responsibility": "Applies backoff, attempt limits and Retry-After from a per-provider policy; records attempts.", "interfaces": ["execute(operation, policy)"] },
+      { "id": "adapterA", "name": "Provider A adapter", "status": "changed", "responsibility": "Maps Provider A errors to retryable/terminal classes and captures A-specific evidence.", "interfaces": ["ProviderPort", "classify(error)"] },
+      { "id": "adapterB", "name": "Provider B adapter", "status": "changed", "responsibility": "Maps Provider B errors to retryable/terminal classes and captures B-specific evidence.", "interfaces": ["ProviderPort", "classify(error)"] },
+      { "id": "providerA", "name": "Provider A API", "status": "existing", "responsibility": "External completion API.", "interfaces": ["HTTPS"] }
+    ],
+    "interactions": [
+      { "from": "caller", "to": "adapterA", "status": "existing", "description": "complete(request)" },
+      { "from": "caller", "to": "adapterB", "status": "existing", "description": "complete(request)" },
+      { "from": "adapterA", "to": "retry", "status": "proposed", "description": "execute with policy A" },
+      { "from": "adapterB", "to": "retry", "status": "proposed", "description": "execute with policy B" },
+      { "from": "adapterA", "to": "providerA", "status": "existing", "description": "HTTPS request" }
+    ],
+    "flows": [
+      {
+        "id": "rateLimited", "title": "Provider A rate-limited request", "status": "changed",
+        "steps": [
+          { "from": "caller", "to": "adapterA", "action": "complete(request)", "status": "existing" },
+          { "from": "adapterA", "to": "retry", "action": "execute(send, policy A: 4 attempts, exponential, honor Retry-After)", "status": "proposed" },
+          { "from": "retry", "to": "adapterA", "action": "attempt 1: send", "status": "proposed" },
+          { "from": "adapterA", "to": "providerA", "action": "POST completion -> 429 Retry-After 2", "status": "existing" },
+          { "from": "adapterA", "to": "retry", "action": "classify: retryable, evidence {requestId, status}", "status": "changed" },
+          { "from": "retry", "to": "adapterA", "action": "wait 2 s, attempt 2: send -> 200", "status": "proposed" },
+          { "from": "adapterA", "to": "caller", "action": "result with attempt evidence", "status": "changed" }
+        ],
+        "failureHandling": [
+          "Preserved: after the last attempt the final provider error is returned to the caller unchanged.",
+          "Preserved: terminal errors (4xx except 429) are never retried.",
+          "Changed: attempt evidence is recorded by the executor in one format for both providers."
+        ]
+      }
+    ],
+    "alternatives": [
+      { "id": "sharedExecutor", "title": "Shared executor, provider-specific classification", "summary": "Executor owns timing and limits from a per-provider policy; adapters own error mapping and evidence.", "pros": ["One retry implementation.", "Provider differences stay explicit in policy and classifiers."], "cons": ["Adapters must expose classification as a separate function."] },
+      { "id": "baseClass", "title": "Abstract base adapter", "summary": "Adapters inherit retry behavior and override hooks.", "pros": ["Little new wiring."], "cons": ["Inheritance hides which behavior each provider gets.", "Harder to test retry policy alone."] },
+      { "id": "statusQuo", "title": "Keep per-adapter retries", "summary": "Document the differences only.", "pros": ["No code change."], "cons": ["Divergence and duplicate fixes continue."] }
+    ],
+    "recommendation": { "alternative": "sharedExecutor", "rationale": "It removes duplicated timing logic while keeping each provider's retry set, limits and evidence explicit and testable." },
+    "consequences": ["New providers must supply a policy and a classifier.", "Provider B now records request ids, which slightly increases log volume."],
+    "behaviorChanges": ["Provider B evidence gains the provider request id.", "Attempt evidence uses one format for both providers."],
+    "behaviorPreserved": ["Provider A: 4 attempts, exponential backoff, honors Retry-After.", "Provider B: 2 attempts, fixed 1 s delay, ignores Retry-After.", "Retryable error sets for both providers.", "Final error returned to the caller."],
+    "impacts": {
+      "data": ["Log evidence schema changes; dashboards reading Provider B logs need the new field name."],
+      "compatibility": ["ProviderPort signature is unchanged."],
+      "migration": [],
+      "rollout": ["Single release; no flag because external behavior is preserved."],
+      "validation": ["Characterization tests capture current retry counts, delays and retryable sets for both adapters before the refactor and must pass after it.", "Executor unit tests cover Retry-After, limits and terminal errors."]
+    },
+    "risks": ["A characterization gap could hide a behavior change in rare error codes."],
+    "diagrams": []
+  },
+  "assumptions": ["Provider B ignoring Retry-After is intended and must be preserved."],
+  "questions": []
+}

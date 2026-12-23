@@ -134,7 +134,9 @@ else
   shopt -u nullglob
 fi
 
-bash "${DOTFILES_DIR}/extensions/model-review/install.sh"
+AGENT_CANVAS_INSTALL="${AGENT_CANVAS_INSTALL:-${DOTFILES_MODEL_REVIEW:-auto}}" \
+  AGENT_CANVAS_VSCODE_CLI="${AGENT_CANVAS_VSCODE_CLI:-${DOTFILES_VSCODE_CLI:-code}}" \
+  bash "${DOTFILES_DIR}/extensions/agent-canvas/install.sh"
 
 # ---------------------------------------------------------------------------
 # Third-party Copilot skills.

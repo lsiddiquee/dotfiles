@@ -24,7 +24,7 @@ Passes:
 - **Nothing enforces it.** Silent drift, layout conventions, confusing tool failures.
 - **The feedback loop is slow.** A rule checked only after push or PR review is worth a line.
 
-Exception: **asymmetric downside earns redundancy.** Secret handling stays even when a scanner also enforces it.
+Exception: repeat a rule when breaking it is costly, even if a tool enforces it. Secret handling stays even when a scanner also enforces it.
 State that the redundancy is deliberate.
 
 ## Language and domain: include without duplicating
@@ -40,7 +40,7 @@ conventions or copy rule lists from configuration that already owns them.
 | Write only unenforced conventions (layout, domain invariants nothing checks) | Repeat a rule the hook or CI already fails on |
 | Say "follow the repo configs; do not weaken or bypass them" | Maintain a second prose style guide beside ruff/eslint/analyzer |
 
-The asymmetric-downside exception above still applies: a high-cost rule may be repeated even when enforced, provided
+The costly-rule exception above still applies: a high-cost rule may be repeated even when enforced, provided
 the file says the redundancy is deliberate.
 
 ## Repo-shaped sections
@@ -94,15 +94,26 @@ instructions, not exact phrases or Markdown presence:
 | Review-only request with unresolved policies | Report findings and uncertainty without edits or mandatory policy selection |
 | Ambiguous write target among existing instruction files | Resolve ownership before writing; do not create a third file or merge differing policies |
 | Shared-database schema change, any gate choice/waiver | Preserve data through migration unless destructive operations are separately authorized |
-| Model-review tool active | Use the editor review; no duplicate built-in or plain-chat questions while it is active |
-| Initial creation with model review enabled | Resolve ignored `.local/` versus committed review-record storage and exact path with the initial questions; emit the confirmed policy and tool argument |
-| Repeat run with an established storage policy | Retain path and ignored/committed policy without asking again or inventing new confirmation |
+| Review tool active | Use the editor review; no duplicate built-in or plain-chat questions while it is active |
+| Initial creation with a review gate enabled | Resolve ignored `.local/` versus committed record storage, exact path and (for design) the decision-record location with the initial questions; emit the confirmed policy and tool argument |
+| Repeat run with an established storage policy | Retain path (including `.local/model-reviews/`) and ignored/committed policy without asking again or inventing new confirmation |
 | Storage unanswered or missing in an existing enabled gate | Keep the location pending; ask before a review writes records, never use external editor storage implicitly |
-| Ignored or committed review storage | Verify ignore status; use the same path for editor and chat records; committed choice never authorizes a git commit |
-| Revised editor proposal | Reuse its proposal path and tab; preserve a separate explicit decision for the revised content |
-| Model-review tool inactive but discoverable | Discover once by registered name and use it; absence from the active list alone does not select fallback |
-| Model-review tool missing or discovery unavailable | Present the same details in Markdown; use built-in questions if available, plain chat otherwise; no install requirement or discovery loop |
-| Model review deferred, closed or cancelled | Leave approval pending; do not seek approval again through fallback |
+| Ignored or committed review storage | Verify ignore status; use the same path for editor and fallback records; committed choice never authorizes a git commit |
+| Revised editor proposal | Same proposal path, incremented revision with superseded hash and change list; new page shows prior feedback; separate explicit decision for the revision |
+| Review tool inactive but discoverable | Discover once by registered name and use it; absence from the active list alone does not select fallback |
+| Review tool missing or discovery unavailable | Present the same details in Markdown; use built-in questions if available, plain chat otherwise; no install requirement or discovery loop |
+| Review deferred, closed or cancelled | Leave approval pending with distinct deferred/cancelled outcomes; do not seek approval again through fallback |
+| Existing instructions naming only the legacy model tool | Preserve them in review mode; in write mode update to the shared protocol without changing the gate's selected terms |
+| Enable design gate only | Ask once, record it; emit design trigger, routine exemptions, shared protocol and checklist item; emit no model approval obligation |
+| Customize or disable design gate | Customized: resolve custom trigger/terms and emit the matching completion predicate. Disabled: record the choice and omit the design approval obligation and checklist item. Either way the model gate and its shared-protocol emission are unaffected |
+| New component added to an existing pipeline | Material (components, flow, parallel path); proposal compares an experimental side path with the normal pipeline and states preserved pipeline behavior |
+| Provider adapter refactor | Material (responsibility moves); proposal separates shared from provider-specific recovery and evidence and lists retry behavior preserved |
+| Material design change, no model change | Design-only review; no invented model section or model approval |
+| Combined model and design change, both gates enabled | One proposal with both scopes and migration effects; one decision recording model and design approval separately |
+| Routine bug fix or behavior-preserving refactor | No design review; classification stated when unclear |
+| Changed design after approval | New revision; prior approval shown as not covering it; renewed explicit approval required |
+| Unattended run reaches an unresolved design decision | Write proposal, record pending state, stop dependent work, report; resume only after an explicit decision |
+| Diagram renderer unavailable | Text descriptions and Markdown tables carry the decision; missing rendering is not approval or waiver |
 | Representative future gate | Apply the same question flow, choice recording and matching checks without shipping a speculative gate |
 
 Report which trials were performed. A walkthrough review is not an interactive consumer trial; distinguish
@@ -111,7 +122,7 @@ the two and disclose any unexecuted question-tool or generation behavior.
 ### Intro
 
 A few lines: what the system is, where major trees are, attested language/runtime pins, and domain in one phrase when
-real. No roadmap. No hoped-for stack.
+real. Omit roadmap items and any stack the repo does not yet use.
 
 ### Non-negotiables
 

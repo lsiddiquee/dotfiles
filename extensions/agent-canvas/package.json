@@ -1,0 +1,108 @@
+{
+  "name": "agent-canvas",
+  "displayName": "Agent Canvas",
+  "description": "Editor surfaces for agent workflows, starting with model and design review before implementation.",
+  "version": "0.2.0",
+  "publisher": "lsiddiquee",
+  "private": true,
+  "license": "UNLICENSED",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/lsiddiquee/dotfiles.git",
+    "directory": "extensions/agent-canvas"
+  },
+  "engines": {
+    "vscode": "^1.100.0",
+    "node": ">=22"
+  },
+  "categories": [
+    "Other"
+  ],
+  "extensionKind": [
+    "workspace"
+  ],
+  "main": "./dist/extension.cjs",
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    }
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "agentCanvas.openExample",
+        "title": "Agent Canvas: Open Review Example"
+      },
+      {
+        "command": "agentCanvas.openProposal",
+        "title": "Agent Canvas: Open Review Proposal"
+      }
+    ],
+    "languageModelTools": [
+      {
+        "name": "agentCanvas_reviewProposal",
+        "toolReferenceName": "review_proposal",
+        "displayName": "Review Proposal",
+        "canBeReferencedInPrompt": true,
+        "modelDescription": "Review a significant design decision, a domain/persistence model, or both before implementation. First call with {} to obtain the schemaVersion 2 JSON Schema and examples (no review UI). Use scopes [\"design\"] for design-only changes; never invent a model change. Resolve record storage from repository policy or ask the user; never infer decisionDirectory. Write the proposal JSON inside the workspace and call with proposalPath and decisionDirectory (workspace-relative). This opens an editor review page and waits for the user's explicit decision; the page closes after each recorded decision. For a revision, keep the same proposal path, increment revision.number, set revision.supersedes to the previous proposalHash and list revision.changes. Returns approved, changes_requested, deferred or cancelled with proposalHash, revision, modelApproved, designApproved, feedback, answers and a human-readable record path. Only approved approves, and only for that revision and its listed scopes; it never authorizes destructive data operations. Questions block approval until incorporated into a revision. Do not implement while waiting or after any non-approved result. Opening the tool or tool-execution permission is never approval. schemaVersion 1 model proposals are accepted unchanged.",
+        "userDescription": "Review design narrative, alternatives, diagrams and model changes in an editor page.",
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "proposalPath": {
+              "type": "string",
+              "description": "Existing JSON proposal path relative to the single workspace folder. Omit to obtain the schema and examples."
+            },
+            "decisionDirectory": {
+              "type": "string",
+              "description": "Required with proposalPath: the repository's explicitly confirmed workspace-relative review-record directory, either git-ignored .local/ storage or a named committed directory. Ask if policy is unresolved; never invent a default."
+            }
+          }
+        }
+      },
+      {
+        "name": "modelReview_reviewModelProposal",
+        "toolReferenceName": "review_model_proposal",
+        "displayName": "Review Model Proposal (legacy)",
+        "canBeReferencedInPrompt": true,
+        "modelDescription": "Legacy model-only review for schemaVersion 1 proposals; prefer agentCanvas_reviewProposal for new work, including design reviews. First call with {} to obtain the v1 JSON Schema and example (no approval UI). Then write a proposal JSON inside the workspace and call with proposalPath and the confirmed decisionDirectory, both workspace-relative; never infer decisionDirectory. This opens an editor review page that closes after each recorded decision. Returns approved, changes_requested, deferred or cancelled with content hash, feedback, answers and a human-readable record path. Approval covers only this revision and never authorizes destructive data operations. Incorporate answers into a revised proposal before approval. Cancellation, closing the page and failures never approve. Do not implement while waiting or after a non-approved result. Tool-execution permission is never model approval.",
+        "userDescription": "Legacy: review model fields, relationships and migration rules in an editor page.",
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "proposalPath": {
+              "type": "string",
+              "description": "Existing JSON proposal path relative to the single workspace folder. Omit to obtain the schema and example."
+            },
+            "decisionDirectory": {
+              "type": "string",
+              "description": "Required with proposalPath: the repository's explicitly confirmed workspace-relative receipt directory, either git-ignored .local/ storage or a named committed directory. Ask if policy is unresolved; never invent a default."
+            }
+          }
+        }
+      }
+    ]
+  },
+  "scripts": {
+    "test": "npm run build && node --test --test-timeout=10000 test/*.test.mjs",
+    "build": "node build.mjs",
+    "package": "vsce package --no-dependencies --skip-license --out agent-canvas.vsix",
+    "vscode:prepublish": "npm run build",
+    "test:ui": "npm run build && playwright test"
+  },
+  "dependencies": {
+    "dompurify": "^3.2.6",
+    "lucide-react": "^0.468.0",
+    "mermaid": "^11.4.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.51.0",
+    "@vscode/vsce": "^4.0.0",
+    "esbuild": "^0.25.0"
+  }
+}

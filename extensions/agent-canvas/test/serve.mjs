@@ -10,7 +10,7 @@ createServer(async (request, response) => {
     const url = new URL(request.url, 'http://localhost');
     if (url.pathname === '/') {
       response.setHeader('Content-Type', 'text/html');
-      response.end('<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/review.css"><title>Model Review Test</title></head><body><div id="root"></div><script type="module" src="/review.js"></script></body></html>');
+      response.end('<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/review.css"><title>Agent Canvas Test</title></head><body><div id="root"></div><script type="module" src="/review.js"></script></body></html>');
       return;
     }
     const file = path.resolve(root, `.${decodeURIComponent(url.pathname)}`);
@@ -18,4 +18,4 @@ createServer(async (request, response) => {
     response.setHeader('Content-Type', types[path.extname(file)] ?? 'application/octet-stream');
     response.end(await readFile(file));
   } catch { response.writeHead(404).end(); }
-}).listen(Number(process.env.MODEL_REVIEW_TEST_PORT ?? 43127), '127.0.0.1');
+}).listen(Number(process.env.AGENT_CANVAS_TEST_PORT ?? 43127), '127.0.0.1');

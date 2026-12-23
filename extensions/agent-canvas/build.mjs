@@ -1,7 +1,7 @@
 import { build } from 'esbuild';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { z } from 'zod';
-import { proposalSchema } from './src/model.mjs';
+import { proposalSchemaV1, proposalSchemaV2 } from './src/proposal.mjs';
 
 await rm(new URL('./dist', import.meta.url), { recursive: true, force: true });
 await mkdir('dist', { recursive: true });
@@ -15,4 +15,7 @@ await build({
   minify: true, target: 'es2022', jsx: 'automatic',
   define: { 'process.env.NODE_ENV': '"production"' },
 });
-await writeFile('proposal.schema.json', `${JSON.stringify(z.toJSONSchema(proposalSchema), null, 2)}\n`);
+await mkdir('schemas', { recursive: true });
+for (const [version, schema] of [[1, proposalSchemaV1], [2, proposalSchemaV2]]) {
+  await writeFile(`schemas/proposal.v${version}.schema.json`, `${JSON.stringify(z.toJSONSchema(schema), null, 2)}\n`);
+}
