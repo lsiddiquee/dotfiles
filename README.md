@@ -17,11 +17,11 @@ the install with a nonzero exit instead of leaving a half-configured environment
   [`skills/README.md`](skills/README.md) for the authoring format. This step
   runs *before* the third-party skills below, so a failure there can't stop your
   own skills from being installed.
-- **Agent Canvas extension**: builds and installs the repository-owned VS Code
-  review pages for design and model proposals when Node 22+, npm and the VS Code
-  CLI are available. It supports the author-agent-instructions review gates without
-  enabling or changing their policy. Missing optional prerequisites leave
-  Markdown/chat review available. See
+- **Agent Canvas extension**: installs the repository-owned VS Code review pages
+  for design and model proposals from this repo's GitHub release, or builds them
+  from source when no release matches. It supports the author-agent-instructions
+  review gates without enabling or changing their policy. Missing optional
+  prerequisites leave Markdown/chat review available. See
   [installation and trial instructions](extensions/agent-canvas/README.md).
 - **`remove-fluff` Copilot skill**: clones
   [iharshulhan/remove-fluff](https://github.com/iharshulhan/remove-fluff) (MIT)
@@ -46,11 +46,13 @@ keeping each step idempotent.
 
 The extension step uses `code` from `PATH`; set `AGENT_CANVAS_VSCODE_CLI` (or the
 older `DOTFILES_VSCODE_CLI`) to another CLI such as `code-insiders` when needed.
-Set `AGENT_CANVAS_INSTALL=0` to skip it, or `1` to fail when its prerequisites are
-missing; the older `DOTFILES_MODEL_REVIEW` is still honoured. Available
-prerequisites trigger a locked dependency install, tests, local VSIX packaging
-and installation into that CLI's extension host. Build/install failures abort
-the bootstrap. Unchanged source is skipped when the extension remains installed.
+Set `AGENT_CANVAS_INSTALL=0` to skip it, `source` to always build locally, or `1`
+to fail when its prerequisites are missing; the older `DOTFILES_MODEL_REVIEW` is
+still honoured. By default the step downloads the release VSIX for the checked-out
+version with `curl` and verifies its checksum. Without a matching release it runs a
+locked dependency install, tests and local VSIX packaging, which need Node 22+ and
+npm. Build/install failures abort the bootstrap. An already-installed version is
+skipped.
 If the CLI is unavailable during container creation, retry from a VS Code
 terminal with `bash extensions/agent-canvas/install.sh`. Reload VS Code after
 installation, then run **Agent Canvas: Open Review Example** from the Command Palette.

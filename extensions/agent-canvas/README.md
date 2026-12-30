@@ -8,13 +8,21 @@ follow the editor theme.
 
 ## Install And Try
 
+Download `agent-canvas-<version>.vsix` from the repository's
+[GitHub releases](https://github.com/lsiddiquee/dotfiles/releases) (tags
+`agent-canvas-v<version>`) and run `code --install-extension agent-canvas-<version>.vsix`,
+or let the script do it:
+
 ```bash
 bash extensions/agent-canvas/install.sh
 ```
 
-Requires Node 22+, npm, VS Code 1.100+ and its CLI (`code`). Set
-`AGENT_CANVAS_VSCODE_CLI=code-insiders` for Insiders and `AGENT_CANVAS_INSTALL=0`
-to skip or `1` to fail on missing prerequisites. Installation targets the host
+The script installs the release matching this checkout's `package.json` version after
+verifying its `.sha256` file; it needs VS Code 1.100+, its CLI (`code`) and `curl`.
+When no release exists for that version, it builds from source, which needs Node 22+
+and npm. Set `AGENT_CANVAS_INSTALL=source` to always build locally, `0` to skip, or
+`1` to fail instead of skipping on missing prerequisites. Set
+`AGENT_CANVAS_VSCODE_CLI=code-insiders` for Insiders. Installation targets the host
 selected by that CLI. It replaces the earlier `lsiddiquee.model-review` extension,
 which registered the same legacy tool name. Reload VS Code, then run
 **Agent Canvas: Open Review Example** in a trusted workspace and pick an example:
@@ -107,6 +115,16 @@ npm run test:ui
 npm run package
 ```
 
-The VSIX is built locally and is not published. Browser tests use a VS Code messaging
-stub; they do not prove live Copilot tool discovery. Bootstrap disables dependency
-lifecycle scripts.
+The VSIX is not on the Marketplace; it is published only as a GitHub release asset.
+Browser tests use a VS Code messaging stub; they do not prove live Copilot tool
+discovery. Bootstrap disables dependency lifecycle scripts.
+
+## Release
+
+Bump `version` in `package.json`, commit and push. Then either push the tag
+`agent-canvas-v<version>` to let the release workflow
+(`.github/workflows/agent-canvas-release.yml`) build, test and attach the VSIX and its
+checksum, or run `bash extensions/agent-canvas/release.sh` with `gh` authenticated to
+do the same locally. The script refuses an existing release, uncommitted extension
+changes or an unpushed commit; the workflow refuses a tag that does not match the
+package version and replaces assets on an existing release.

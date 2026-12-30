@@ -1,0 +1,29 @@
+name: Agent Canvas release
+
+on:
+  push:
+    tags:
+      - "agent-canvas-v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: extensions/agent-canvas
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: extensions/agent-canvas/package-lock.json
+      - name: Install Playwright browser
+        run: npm ci --ignore-scripts --no-audit --no-fund && npx playwright install --with-deps chromium
+      - name: Build, test and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash release.sh
