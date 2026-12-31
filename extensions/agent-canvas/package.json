@@ -2,7 +2,7 @@
   "name": "agent-canvas",
   "displayName": "Agent Canvas",
   "description": "Editor surfaces for agent workflows, starting with model and design review before implementation.",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "publisher": "lsiddiquee",
   "private": true,
   "license": "UNLICENSED",
