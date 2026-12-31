@@ -1,8 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
-  Boxes, Check, CircleAlert, FileText, GitBranch, GitCompare, History, ListChecks, Pause, Send, ShieldAlert, Shapes,
-  TableProperties, Workflow,
+  Boxes, Check, CircleAlert, FileText, GitBranch, GitCompare, History, ListChecks, Maximize2, Minus, Pause, Plus,
+  Send, ShieldAlert, Shapes, TableProperties, Workflow, X,
 } from 'lucide-react';
 import DOMPurify from 'dompurify';
 import { componentDescription, componentDiagram, erDiagram, flowDescription, sequenceDiagram } from './diagrams.mjs';
@@ -30,8 +30,10 @@ function themeCss() {
 
 function Mermaid({ source, label, description }) {
   const container = useRef(null);
+  const dialog = useRef(null);
   const descriptionId = useId();
   const [failed, setFailed] = useState(false);
+  const [zoom, setZoom] = useState(100);
   useEffect(() => {
     let disposed = false;
     setFailed(false);
@@ -52,7 +54,14 @@ function Mermaid({ source, label, description }) {
     void render();
     return () => { disposed = true; };
   }, [source]);
+  function openExpanded() {
+    setZoom(100);
+    dialog.current?.showModal();
+  }
   return <figure className="figure">
+    {!failed && <button className="diagram-expand" type="button" aria-label={`Expand ${label}`} title={`Expand ${label}`} onClick={openExpanded}>
+      <Maximize2 size={16} />
+    </button>}
     {failed ? <div className="diagram failed" role="note">
       <p>Diagram renderer unavailable for this view. The text description below carries the same information.</p>
       <details><summary>Diagram source</summary><pre>{source}</pre></details>
@@ -60,7 +69,51 @@ function Mermaid({ source, label, description }) {
       Rendering diagram...
     </div>}
     <figcaption id={descriptionId}><strong>Text description:</strong> {description}</figcaption>
+    <dialog ref={dialog} className="diagram-dialog" aria-label={`Expanded: ${label}`}>
+      <div className="diagram-dialog-bar">
+        <strong>{label}</strong>
+        <div className="zoom-controls" role="group" aria-label="Diagram zoom">
+          <button type="button" aria-label="Zoom out" title="Zoom out" disabled={zoom <= 100}
+            onClick={() => setZoom(value => Math.max(100, value - 25))}><Minus size={16} /></button>
+          <output aria-live="polite">{zoom}%</output>
+          <button type="button" aria-label="Zoom in" title="Zoom in" disabled={zoom >= 400}
+            onClick={() => setZoom(value => Math.min(400, value + 25))}><Plus size={16} /></button>
+          <button type="button" aria-label="Close expanded diagram" title="Close" onClick={() => dialog.current?.close()}><X size={16} /></button>
+        </div>
+      </div>
+      {failed ? <div className="diagram failed" role="note">
+        <p>Diagram renderer unavailable.</p>
+        <details><summary>Diagram source</summary><pre>{source}</pre></details>
+      </div> : <ExpandedMermaid source={source} label={label} descriptionId={descriptionId} zoom={zoom} />}
+    </dialog>
   </figure>;
+}
+
+function ExpandedMermaid({ source, label, descriptionId, zoom }) {
+  const container = useRef(null);
+  useEffect(() => {
+    let disposed = false;
+    async function render() {
+      try {
+        const { default: mermaid } = await import('mermaid');
+        mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: 'neutral', htmlLabels: false,
+          flowchart: { htmlLabels: false, useMaxWidth: false }, er: { useMaxWidth: false },
+          sequence: { useMaxWidth: false }, suppressErrorRendering: true, themeCSS: themeCss() });
+        const { svg } = await mermaid.render(`expandedDiagram${++diagramSequence}`, source);
+        if (!disposed && container.current) {
+          container.current.innerHTML = DOMPurify.sanitize(svg, { USE_PROFILES: { svg: true, svgFilters: true } });
+        }
+      } catch {
+        container.current?.replaceChildren();
+      }
+    }
+    void render();
+    return () => { disposed = true; };
+  }, [source]);
+  return <div className="expanded-diagram-scroll">
+    <div className="expanded-diagram" ref={container} role="img" aria-label={`${label}, expanded`} aria-describedby={descriptionId}
+      style={{ '--diagram-zoom': zoom / 100 }} />
+  </div>;
 }
 
 function List({ title, items, level = 2, empty }) {

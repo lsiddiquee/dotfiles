@@ -141,14 +141,38 @@ test('design review shows narrative, components, flows, alternatives and impacts
   expect(errors).toEqual([]);
 });
 
+test('diagram expansion is available across design sections and preserves review state', async ({ page }) => {
+  await open(page, sidePath);
+  await page.getByLabel('Feedback', { exact: true }).fill('Keep the existing flow.');
+
+  for (const [tabName, diagramName] of [
+    ['Components', 'Component and interaction diagram'],
+    ['Flows', 'Ingest with side-path classification sequence diagram'],
+    ['Diagrams', 'Document text data flow: Existing vs proposed'],
+  ]) {
+    await page.getByRole('button', { name: tabName, exact: true }).click();
+    const diagram = page.getByRole('img', { name: diagramName, exact: true });
+    await expect(diagram).toBeVisible();
+    await page.getByRole('button', { name: `Expand ${diagramName}`, exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: `Expanded: ${diagramName}`, exact: true });
+    await expect(dialog).toBeVisible();
+    await page.getByRole('button', { name: 'Zoom in', exact: true }).click();
+    await expect(dialog.getByText('125%', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Close expanded diagram', exact: true }).click();
+    await expect(dialog).not.toBeVisible();
+  }
+
+  await expect(page.getByLabel('Feedback', { exact: true })).toHaveValue('Keep the existing flow.');
+});
+
 test('an unrenderable diagram falls back to its text description and source', async ({ page }) => {
   const broken = structuredClone(sidePath);
   broken.design.diagrams[0].source = 'flowchart LR\n  a --> ((( broken';
   await open(page, broken);
   await page.getByRole('button', { name: 'Diagrams', exact: true }).click();
-  await expect(page.getByText('Diagram renderer unavailable for this view.', { exact: false })).toBeVisible();
-  await expect(page.getByText(broken.design.diagrams[0].description, { exact: false })).toBeVisible();
-  await expect(page.getByText('Diagram source')).toBeVisible();
+  await expect(page.getByText('Diagram renderer unavailable for this view.', { exact: false }).first()).toBeVisible();
+  await expect(page.getByText(broken.design.diagrams[0].description, { exact: false }).first()).toBeVisible();
+  await expect(page.getByText('Diagram source').first()).toBeVisible();
   await expect(page.getByRole('button', { name: 'Approve Proposal' })).toHaveCount(0);
 });
 
